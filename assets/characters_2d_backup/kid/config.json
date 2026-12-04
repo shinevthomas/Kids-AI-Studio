@@ -1,0 +1,95 @@
+{
+  "use_vector_mouth": true,
+  "mask_mouth": true,
+  "mouth_x": 277,
+  "mouth_y": 196,
+  "mouth_scale": 0.46,
+  "neck_y": 229,
+  "hip_y": 341,
+  "poses": {
+    "base": {
+      "mouth_x": 277,
+      "mouth_y": 196,
+      "mouth_scale": 0.46,
+      "neck_y": 229,
+      "hip_y": 341,
+      "eyes": [
+        [
+          292,
+          132,
+          312,
+          165
+        ],
+        [
+          233,
+          134,
+          269,
+          174
+        ]
+      ]
+    },
+    "angry": {
+      "mouth_x": 268,
+      "mouth_y": 171,
+      "mouth_scale": 0.26,
+      "neck_y": 195,
+      "hip_y": 312,
+      "eyes": [
+        [
+          281,
+          120,
+          307,
+          149
+        ],
+        [
+          226,
+          112,
+          263,
+          145
+        ]
+      ]
+    },
+    "sad": {
+      "mouth_x": 274,
+      "mouth_y": 185,
+      "mouth_scale": 0.26,
+      "neck_y": 216,
+      "hip_y": 322,
+      "eyes": [
+        [
+          287,
+          123,
+          308,
+          157
+        ],
+        [
+          231,
+          122,
+          269,
+          159
+        ]
+      ]
+    },
+    "excited": {
+      "mouth_x": 244,
+      "mouth_y": 151,
+      "mouth_scale": 0.46,
+      "neck_y": 187,
+      "hip_y": 294,
+      "eyes": [
+        [
+          258,
+          103,
+          287,
+          133
+        ],
+        [
+          204,
+          100,
+          236,
+          131
+        ]
+      ]
+    }
+  }
+}

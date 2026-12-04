@@ -1,0 +1,8 @@
+.env
+.venv/
+output/
+*.db
+__pycache__/
+*.pyc
+blender_studio/
+.bgm.mp3

@@ -1,0 +1,109 @@
+{
+  "season": 1,
+  "show_name": "Kids Studio Daily",
+  "characters": {
+    "kid": "Aarav — energetic, expressive, sometimes stubborn or quick to jump to conclusions, but deeply caring.",
+    "friend": "Diya — sharp, playful, dramatic when annoyed, great at explaining things, always loyal."
+  },
+  "episodes": [
+    {
+      "episode_id": 15,
+      "ep_num": 1,
+      "date": "2026-11-25",
+      "title": "Aarav, Diya, and the Smart Crow",
+      "summary": "After arguing over a window seat, Aarav and Diya walk home through a busy Indian city street where a crow steals Aarav's samosa, leading to a surprising nature lesson and a heartwarming shared snack.",
+      "moral": "Always stay calm and share with others, because understanding how nature works brings friends closer together.",
+      "next_hook": "Will the clever crow return tomorrow with a shiny surprise for Aarav and Diya?"
+    },
+    {
+      "episode_id": 17,
+      "ep_num": 2,
+      "date": "2026-11-25",
+      "title": "Aarav and Diya: The Secret Spy Note",
+      "summary": "Aarav finds a mysterious blank note warning him not to show Diya, causing a hurtful misunderstanding. But when an accidental drop of turmeric curry turns the invisible ink bright red, science reveals an exciting treasure hunt waiting for both best friends.",
+      "moral": "True friendship is built on trust, honesty, and listening before jumping to conclusions.",
+      "next_hook": "Will Aarav and Diya discover what is buried beneath the roots of the ancient village mango tree?"
+    },
+    {
+      "episode_id": 18,
+      "ep_num": 3,
+      "date": "2026-11-26",
+      "title": "The Festival of Lights: Luna the Bunny Finds the Brightest Way to Say Sorry",
+      "summary": "When Aarav accidentally cracks Diya's special clay bunny lantern ahead of the Festival of Lights, hurt feelings threaten their festive spirit. Together, they discover how ancient clay mending and a genuine heartfelt apology can turn an accident into the brightest lantern of all.",
+      "moral": "True apologies shine from the heart, and saying sorry makes friendship brighter than before.",
+      "next_hook": "Wait until you see what mysterious golden key is waiting beneath the roots of the ancient village mango tree tomorrow!"
+    },
+    {
+      "episode_id": 19,
+      "ep_num": 4,
+      "date": "2026-11-26",
+      "title": "The Muffin Mystery",
+      "summary": "Aarav suspects Diya stole his lunchbox muffin, but a detective mission reveals a clever squirrel is the culprit. The duo learns how squirrels are actually accidental forest planters.",
+      "moral": "Sometimes things aren't what they seem, and being quick to judge can hide a bigger, more wonderful truth.",
+      "next_hook": "Wait until you see what mysterious golden key is waiting beneath the roots of the ancient village mango tree tomorrow!"
+    },
+    {
+      "episode_id": 20,
+      "ep_num": 5,
+      "date": "2026-11-27",
+      "title": "The Festival of Lights: Luna the Bunny Finds the Brightest Way to Say Sorry",
+      "summary": "When Aarav accidentally cracks Diya's favorite handmade clay bunny lantern before the Festival of Lights, hurt feelings test their friendship. Together, they use traditional mending techniques to create an even brighter lantern.",
+      "moral": "A sincere apology and creative problem solving can mend both broken objects and hurt friendships.",
+      "next_hook": "Wait until you see what mysterious golden key is waiting beneath the roots of the ancient village mango tree tomorrow!"
+    },
+    {
+      "episode_id": 21,
+      "ep_num": 6,
+      "date": "2026-11-30",
+      "title": "The Festival of Lights: Luna the Bunny Finds the Brightest Way to Say Sorry",
+      "summary": "When Aarav accidentally cracks Diya's favorite handmade clay bunny lantern before the Festival of Lights, hurt feelings test their friendship. Together, they use traditional mending techniques to create an even brighter lantern.",
+      "moral": "A sincere apology and true friendship can mend anything, making our bonds shine even brighter.",
+      "next_hook": "Wait until you see what mysterious golden key is waiting beneath the roots of the ancient village mango tree tomorrow!"
+    },
+    {
+      "episode_id": 22,
+      "ep_num": 7,
+      "date": "2026-11-30",
+      "title": "The Festival of Lights: Luna the Bunny Finds the Brightest Way to Say Sorry",
+      "summary": "When Aarav accidentally cracks Diya's special handmade clay bunny lantern ahead of the Festival of Lights, hurt feelings test their bond. Together, they use traditional mending to create an even brighter lantern.",
+      "moral": "A genuine heartfelt apology and repairing what is broken can make a friendship even stronger.",
+      "next_hook": "Wait until you see what mysterious golden key is waiting beneath the roots of the ancient village mango tree tomorrow!"
+    },
+    {
+      "episode_id": 23,
+      "ep_num": 8,
+      "date": "2026-12-01",
+      "title": "The Friendly Forest Sports Day: Benny Bunny Learns That Trying Your Best is Better Than Winning",
+      "summary": "Aarav and Diya head to the Friendly Forest Sports Day, but Aarav gets discouraged when he keeps losing to Benny Bunny. Through a heartwarming talk, Diya helps him realize that the joy is in the effort, not just the trophy.",
+      "moral": "Trying your best is what really matters, not winning the game.",
+      "next_hook": "Wait until you see what mysterious golden key is waiting beneath the roots of the ancient village mango tree tomorrow!"
+    },
+    {
+      "episode_id": 24,
+      "ep_num": 9,
+      "date": "2026-12-02",
+      "title": "The Friendly Forest Sports Day",
+      "summary": "Aarav gets frustrated during the Friendly Forest Sports Day when he keeps losing to Benny Bunny, but Diya helps him discover that participating with joy is the true victory.",
+      "moral": "Trying your absolute best is far more important and rewarding than simply winning a trophy.",
+      "next_hook": "Wait until you see what mysterious golden key is waiting beneath the roots of the ancient village mango tree tomorrow!"
+    },
+    {
+      "episode_id": 25,
+      "ep_num": 10,
+      "date": "2026-12-03",
+      "title": "The Friendly Forest Sports Day: Benny Bunny Learns That Trying Your Best is Better Than Winning",
+      "summary": "Aarav gets frustrated during the Friendly Forest Sports Day when he keeps losing to Benny Bunny, but Diya helps him discover that participating with joy is the true victory.",
+      "moral": "Trying your absolute best and having fun with friends is much more important than winning a trophy.",
+      "next_hook": "Wait until you see what mysterious golden key is waiting beneath the roots of the ancient village mango tree tomorrow!"
+    },
+    {
+      "episode_id": 26,
+      "ep_num": 11,
+      "date": "2026-12-04",
+      "title": "The Friendly Forest Sports Day: Benny Bunny Learns That Trying Your Best is Better Than Winning",
+      "summary": "Aarav rushes into the Friendly Forest Sports Day determined to win first place, but a sudden tumble makes him upset until Diya helps him realize that effort, resilience, and good sportsmanship are what truly make a champion.",
+      "moral": "Winning a trophy is fun, but giving your honest best effort and cheering on your friends is the true victory.",
+      "next_hook": "Wait until you see what mysterious glowing golden key is waiting beneath the roots of the ancient village mango tree tomorrow!"
+    }
+  ]
+}

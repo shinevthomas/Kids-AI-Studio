@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kids Studio — Pro AI Animation Workspace</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/studio.css?v=2" />
+  <link rel="icon" href="data:," />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand-box">
+        <div class="brand-mark">🎬</div>
+        <div>
+          <div class="brand-name font-display">Kids Studio</div>
+          <div class="brand-tag">2D Lip-Sync Suite</div>
+        </div>
+      </div>
+
+      <div>
+        <div class="nav-section">Workspace</div>
+        <nav class="nav-list">
+          <button type="button" class="nav-item active" data-view="overview">
+            <span class="nav-left"><span>⚡</span> Production Desk</span>
+          </button>
+          <button type="button" class="nav-item" data-view="episodes">
+            <span class="nav-left"><span>🎞️</span> Episode Library</span>
+            <span class="nav-pill mono" id="navCountEpisodes">0</span>
+          </button>
+          <button type="button" class="nav-item" data-view="stage">
+            <span class="nav-left"><span>🎨</span> Stage & Branding Lab</span>
+          </button>
+          <button type="button" class="nav-item" data-view="settings">
+            <span class="nav-left"><span>🎛️</span> Show & Autopilot</span>
+          </button>
+          <button type="button" class="nav-item" data-view="trends">
+            <span class="nav-left"><span>🔥</span> Trend Radar</span>
+            <span class="nav-pill mono" id="navCountTrends">0</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="sidebar-foot">
+        <div class="live-row"><span class="live-dot"></span> Studio Engine Online</div>
+        <div class="sidebar-sub" id="sidebarAutoStatus">Checking schedule...</div>
+        <div class="sidebar-sub mono" style="margin-top: 8px; color: #cbd5e1;">Rhubarb • Edge-TTS • Flux</div>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div>
+          <h1 class="top-title" id="pageTitle">Production Desk</h1>
+          <div class="top-sub" id="pageSubtitle">Plan stories, monitor active renders, and launch episodes</div>
+        </div>
+        <div class="top-controls">
+          <input id="globalSearch" class="search-box" type="search" placeholder="Search episodes..." />
+          <button type="button" class="btn ghost" data-action="sync-all">↻ Sync</button>
+          <button type="button" class="btn gold" data-action="focus-composer">+ New Episode</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- VIEW 1: OVERVIEW -->
+        <section id="view-overview" class="view active">
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-top"><span>Total Episodes</span><span>📚</span></div>
+              <div class="kpi-val font-display" id="kpiTotal">0</div>
+              <div class="kpi-sub">All planned & exported</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-top"><span>Ready to Publish</span><span>✅</span></div>
+              <div class="kpi-val font-display" id="kpiReady" style="color: #4ade80;">0</div>
+              <div class="kpi-sub">16:9 + 9:16 + Thumb + Kit</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-top"><span>Render Queue</span><span>⚡</span></div>
+              <div class="kpi-val font-display" id="kpiActive" style="color: #facc15;">0</div>
+              <div class="kpi-sub" id="kpiActiveSub">Idle right now</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-top"><span>Daily Autopilot</span><span>🕒</span></div>
+              <div class="kpi-val font-display" id="kpiAuto" style="color: #38bdf8; font-size: 22px;">—</div>
+              <div class="kpi-sub" id="kpiAutoSub">Loading schedule...</div>
+            </div>
+          </div>
+
+          <div class="bento-2">
+            <div>
+              <div class="card">
+                <div class="card-head">
+                  <h2 class="card-title">✨ Quick Episode Composer</h2>
+                  <span style="font-size: 12px; color: var(--muted);">Press Enter to queue</span>
+                </div>
+                <div class="composer-row">
+                  <input id="topicInput" placeholder="Type a kids story idea (e.g., Pip and Milo build a rainbow kite)..." />
+                  <input id="dateInput" type="date" />
+                  <button type="button" class="btn gold" data-action="add-episode">+ Queue</button>
+                </div>
+                <div class="chip-row">
+                  <button type="button" class="chip" data-action="use-starter" data-prompt="Pip and Milo discover a singing waterfall in the emerald forest">🌊 Singing Waterfall</button>
+                  <button type="button" class="chip" data-action="use-starter" data-prompt="Aarav and Diya build a solar-powered toy train for their school fair">🚂 Solar Toy Train</button>
+                  <button type="button" class="chip" data-action="use-starter" data-prompt="The Great Mango Tree Mystery: Learning to share with new neighbors">🥭 Mango Tree Mystery</button>
+                  <button type="button" class="chip" data-action="use-starter" data-prompt="Moonlight Picnic: Helping a shy little firefly find its glow">✨ Shy Firefly</button>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-head">
+                  <h2 class="card-title">🎞️ Recent Pipeline</h2>
+                  <button type="button" class="btn sm ghost nav-item" data-view="episodes" style="width: auto;">View All →</button>
+                </div>
+                <div id="recentEpisodesList" class="ep-stack">
+                  <div class="empty-box">Loading episodes...</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h2 class="card-title">🔥 Trending Ideas</h2>
+                <button type="button" class="btn sm ghost" data-action="refresh-trends">↻ Refresh</button>
+              </div>
+              <div id="overviewTrendsList" class="ep-stack">
+                <div class="empty-box">Loading trends...</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 2: EPISODES -->
+        <section id="view-episodes" class="view">
+          <div class="card">
+            <div class="card-head">
+              <h2 class="card-title">All Episodes</h2>
+              <div class="filter-bar">
+                <button type="button" class="filter-pill active" data-filter="all">All</button>
+                <button type="button" class="filter-pill" data-filter="ready">Ready</button>
+                <button type="button" class="filter-pill" data-filter="generating">Generating</button>
+                <button type="button" class="filter-pill" data-filter="planned">Planned</button>
+                <button type="button" class="filter-pill" data-filter="failed">Failed</button>
+              </div>
+            </div>
+            <div id="allEpisodesList" class="ep-stack">
+              <div class="empty-box">Loading episodes...</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 3: STAGE & BRANDING LAB -->
+        <section id="view-stage" class="view">
+          <div class="lab-grid">
+            <div class="card">
+              <div class="card-head">
+                <h2 class="card-title">🏷️ Branding & Camera Controls</h2>
+                <button type="button" class="btn sm ghost" data-action="reset-stage-defaults">↺ Reset</button>
+              </div>
+
+              <label style="margin-top: 0;">Intro Banner Text</label>
+              <input id="cfgIntroBadge" placeholder="KIDS STUDIO" />
+
+              <label>Corner Watermark Text (leave blank for none)</label>
+              <input id="cfgWatermarkText" placeholder="Kids Studio" />
+
+              <label>Outro Heading</label>
+              <input id="cfgOutroHeading" placeholder="THANKS FOR WATCHING KIDS STUDIO!" />
+
+              <label>Outro Subscribe Pill</label>
+              <input id="cfgOutroCta" placeholder="LIKE • SHARE • SUBSCRIBE" />
+
+              <div class="slider-row">
+                <div class="slider-head"><span>Character Scale</span><span class="slider-val mono" id="valScale">1.00×</span></div>
+                <input id="cfgScale" type="range" min="0.65" max="1.35" step="0.05" value="1.0" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><span>Character Spacing (Inset)</span><span class="slider-val mono" id="valXInset">0 px</span></div>
+                <input id="cfgXInset" type="range" min="-80" max="140" step="5" value="0" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><span>Vertical Position (Y Offset)</span><span class="slider-val mono" id="valYOffset">0 px</span></div>
+                <input id="cfgYOffset" type="range" min="-80" max="60" step="5" value="0" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><span>Wide Establishing Zoom</span><span class="slider-val mono" id="valWideZoom">1.03×</span></div>
+                <input id="cfgWideZoom" type="range" min="1.0" max="1.25" step="0.01" value="1.03" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head"><span>Speaker Close-Up Zoom</span><span class="slider-val mono" id="valSpeakerZoom">1.28×</span></div>
+                <input id="cfgSpeakerZoom" type="range" min="1.08" max="1.45" step="0.02" value="1.28" />
+              </div>
+
+              <div style="display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap;">
+                <button type="button" class="btn gold" style="flex: 1;" data-action="save-stage-preview">✨ Apply & Render Preview</button>
+                <button type="button" class="btn ghost" data-action="grid-stage-preview">📐 Grid Mode</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h2 class="card-title">🖼️ Live Stage Viewport (16:9)</h2>
+                <span id="labStageStatus" style="font-size: 12px; color: var(--cyan);">Ready</span>
+              </div>
+              <div class="stage-viewport">
+                <img id="labStageImg" alt="Live Stage Preview" />
+              </div>
+              <div style="font-size: 12.5px; color: var(--muted); margin-top: 12px; line-height: 1.5;">
+                Tip: Drop a transparent logo at <code class="mono">assets/logo.png</code> to replace the text watermark automatically, or drop custom PNG characters into <code class="mono">assets/characters/kid/</code> and <code class="mono">assets/characters/friend/</code> and use <strong>Grid Mode</strong> to align mouths.
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 4: SHOW & AUTOPILOT -->
+        <section id="view-settings" class="view">
+          <div class="settings-grid">
+            <div class="card">
+              <div class="card-head"><h2 class="card-title">🎭 Cast & Voice Engine</h2></div>
+              <label style="margin-top: 0;">Select Show Cast</label>
+              <div class="cast-grid">
+                <button type="button" id="castAnimals" class="cast-btn" data-action="apply-cast" data-cast="animals">
+                  <div style="font-size: 22px;">🦊🐢</div>
+                  <div class="font-display" style="font-size: 15px; margin-top: 4px;">Pip & Milo</div>
+                  <div style="font-size: 12px; color: var(--muted);">Woodland animal friends</div>
+                </button>
+                <button type="button" id="castKids" class="cast-btn" data-action="apply-cast" data-cast="kids">
+                  <div style="font-size: 22px;">👦👧</div>
+                  <div class="font-display" style="font-size: 15px; margin-top: 4px;">Aarav & Diya</div>
+                  <div style="font-size: 12px; color: var(--muted);">Cheerful Indian kids</div>
+                </button>
+              </div>
+
+              <label>Character & Scenery Style Bible</label>
+              <textarea id="charBible" rows="4"></textarea>
+
+              <label>Voice Cast & Language</label>
+              <select id="voiceName">
+                <option value="en-US-AvaMultilingualNeural">Natural Cartoon Cast (Ava + Ana + Andrew — Most Human)</option>
+                <option value="en-IN-NeerjaNeural">Indian English — Multi-Voice (Neerja + Ana + Prabhat)</option>
+                <option value="en-IN-PrabhatNeural">Indian English — Male Lead (Prabhat + Ana + Neerja)</option>
+                <option value="en-US-AnaNeural">US English — Childlike Lead Cast</option>
+                <option value="hi-IN-SwaraNeural">Hindi — Multi-Voice (Swara + Kid + Madhur)</option>
+                <option value="ml-IN-SobhanaNeural">Malayalam — Multi-Voice (Sobhana + Kid + Midhun)</option>
+              </select>
+            </div>
+
+            <div class="card">
+              <div class="card-head"><h2 class="card-title">🕒 Length & Daily Autopilot</h2></div>
+              <label style="margin-top: 0;">Scenes per Episode (10 = ~5 min)</label>
+              <input id="numScenes" type="number" min="2" max="20" />
+              <div id="sceneHint" class="mono" style="font-size: 12px; color: var(--cyan); margin-top: 6px;"></div>
+
+              <div class="meter-track"><div id="neuronsBarFill" class="meter-fill" style="width: 28%;"></div></div>
+              <div id="neuronsLabel" style="font-size: 11.5px; color: var(--muted); margin-top: 5px;"></div>
+
+              <label>Daily Auto Hour (0–23)</label>
+              <input id="runHour" type="number" min="0" max="23" />
+              <div id="hourHint" class="mono" style="font-size: 12px; color: var(--cyan); margin-top: 6px;"></div>
+
+              <div class="switch-row">
+                <div>
+                  <div style="font-size: 13.5px; font-weight: 600;">Daily Auto-Generator</div>
+                  <div style="font-size: 12px; color: var(--muted);">Automatically produces 1 episode daily</div>
+                </div>
+                <label class="switch">
+                  <input id="autoEnabled" type="checkbox" />
+                  <span class="slider-tog"></span>
+                </label>
+              </div>
+
+              <button type="button" class="btn gold" style="width: 100%;" data-action="save-settings">💾 Save Studio Settings</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 5: TREND RADAR -->
+        <section id="view-trends" class="view">
+          <div class="card">
+            <div class="card-head">
+              <h2 class="card-title">🔥 YouTube + Gemini Trend Radar</h2>
+              <button type="button" class="btn gold" data-action="refresh-trends">↻ Fetch Fresh Trends</button>
+            </div>
+            <div id="fullTrendsList" class="trend-grid">
+              <div class="empty-box">Loading trends...</div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Cinema Video Modal -->
+  <div id="playerModal" class="backdrop">
+    <div class="modal">
+      <div class="card-head" style="margin-bottom: 6px;">
+        <h2 id="playerTitle" class="card-title">Episode Preview</h2>
+        <div class="top-controls">
+          <button type="button" id="switchFullBtn" class="btn sm ghost" data-action="switch-player-mode" data-mode="full">📺 16:9</button>
+          <button type="button" id="switchShortBtn" class="btn sm ghost" data-action="switch-player-mode" data-mode="short">📱 9:16</button>
+          <a id="downloadLink" class="btn sm ghost" download>⬇ MP4</a>
+          <button type="button" class="btn sm danger" data-action="close-player">✕ Close</button>
+        </div>
+      </div>
+      <video id="mainVideo" controls></video>
+    </div>
+  </div>
+
+  <!-- Slide-Over YouTube Upload Kit Drawer -->
+  <div id="kitDrawer" class="drawer-backdrop">
+    <div class="drawer">
+      <div class="card-head">
+        <h2 class="card-title">📦 YouTube Upload Kit</h2>
+        <button type="button" class="btn sm danger" data-action="close-kit">✕</button>
+      </div>
+      <div id="kitHeading" style="font-size: 13px; color: var(--gold); font-weight: 600; margin-bottom: 12px;"></div>
+
+      <label style="margin-top: 0;">YouTube Title</label>
+      <div class="copy-row">
+        <input id="kitTitle" readonly />
+        <button type="button" class="btn sm ghost" data-action="copy-field" data-target="kitTitle">Copy</button>
+      </div>
+
+      <label>YouTube Description</label>
+      <textarea id="kitDesc" rows="6" readonly></textarea>
+      <div style="margin-top: 8px;">
+        <button type="button" class="btn sm ghost" data-action="copy-field" data-target="kitDesc">📋 Copy Description</button>
+      </div>
+
+      <label>SEO Tags</label>
+      <div class="copy-row">
+        <input id="kitTags" readonly />
+        <button type="button" class="btn sm ghost" data-action="copy-field" data-target="kitTags">Copy</button>
+      </div>
+
+      <label>9:16 Shorts / Reels Caption</label>
+      <div class="copy-row">
+        <input id="kitShorts" readonly />
+        <button type="button" class="btn sm ghost" data-action="copy-field" data-target="kitShorts">Copy</button>
+      </div>
+
+      <button type="button" class="btn gold" style="width: 100%; margin-top: 20px;" data-action="copy-all-kit">✨ Copy Full Upload Package</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script src="/static/studio.js?v=5"></script>
+</body>
+</html>

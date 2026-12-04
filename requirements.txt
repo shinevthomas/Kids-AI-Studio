@@ -1,0 +1,8 @@
+fastapi
+uvicorn
+google-genai
+requests
+edge-tts
+pydantic
+python-dotenv
+apscheduler

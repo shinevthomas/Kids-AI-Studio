@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kids AI Episode Studio</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #0f172a; color: #f8fafc; padding: 24px; }
+    h1, h2, h3 { margin-top: 0; }
+    .container { max-width: 1180px; margin: 0 auto; }
+    .header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }
+    .badge { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; text-transform: uppercase; }
+    .planned { background: #334155; color: #e2e8f0; }
+    .generating { background: #b45309; color: #fef3c7; }
+    .ready { background: #15803d; color: #dcfce7; }
+    .failed { background: #b91c1c; color: #fee2e2; }
+    .grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 20px; }
+    @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 18px; margin-bottom: 20px; }
+    input, textarea, select { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; margin-bottom: 10px; }
+    button, a.btn { background: #3b82f6; color: white; border: none; padding: 9px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; text-decoration: none; font-size: 13.5px; display: inline-block; }
+    button:hover, a.btn:hover { background: #2563eb; }
+    button.secondary, a.btn.secondary { background: #334155; }
+    button.secondary:hover, a.btn.secondary:hover { background: #475569; }
+    button.success { background: #16a34a; }
+    button.danger { background: #dc2626; }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .item { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 14px; margin-bottom: 12px; }
+    .muted { color: #94a3b8; font-size: 13px; }
+    .err { color: #fca5a5; font-size: 13px; margin-top: 6px; }
+    video { width: 100%; border-radius: 10px; margin-top: 10px; background: black; max-height: 440px; }
+    .thumb-preview { width: 100%; max-width: 360px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; border: 1px solid #334155; margin-top: 10px; display: block; }
+    label { display: block; font-size: 13px; color: #cbd5e1; margin-bottom: 4px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div>
+        <h1>Kids AI Episode Studio</h1>
+        <div class="muted">100% Free Multi-Voice Daily Episode & YouTube Thumbnail Studio</div>
+      </div>
+      <button class="secondary" onclick="loadAll(true)">Refresh Dashboard</button>
+    </div>
+
+    <div id="playerCard" class="card" style="display: none;">
+      <div class="row" style="justify-content: space-between;">
+        <h2 id="playerTitle" style="margin: 0;">Episode Preview</h2>
+        <div class="row">
+          <a id="downloadLink" class="btn secondary" download>Download MP4</a>
+          <button class="danger" onclick="closeVideo()">Close Player</button>
+        </div>
+      </div>
+      <video id="mainVideo" controls></video>
+    </div>
+
+    <div id="kitCard" class="card" style="display: none;">
+      <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
+        <h2 id="kitHeading" style="margin: 0;">YouTube Upload Kit</h2>
+        <button class="danger" onclick="closeKit()">Close Kit</button>
+      </div>
+      <label>YouTube Title</label>
+      <div class="row" style="margin-bottom: 10px;">
+        <input id="kitTitle" readonly style="flex: 1; margin-bottom: 0;" />
+        <button class="secondary" onclick="copyField('kitTitle', this)">Copy Title</button>
+      </div>
+      <label>YouTube Description</label>
+      <textarea id="kitDesc" rows="5" readonly></textarea>
+      <div class="row" style="margin-bottom: 12px;">
+        <button class="secondary" onclick="copyField('kitDesc', this)">Copy Description</button>
+      </div>
+      <label>YouTube Tags (paste directly into YouTube Studio Tags box)</label>
+      <div class="row" style="margin-bottom: 12px;">
+        <input id="kitTags" readonly style="flex: 1; margin-bottom: 0;" />
+        <button class="secondary" onclick="copyField('kitTags', this)">Copy Tags</button>
+      </div>
+      <label>9:16 Shorts / Reels Caption</label>
+      <div class="row">
+        <input id="kitShorts" readonly style="flex: 1; margin-bottom: 0;" />
+        <button class="secondary" onclick="copyField('kitShorts', this)">Copy Shorts Caption</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div>
+        <div class="card">
+          <h2>1. Plan a New Episode</h2>
+          <input id="topicInput" placeholder="Type a kids story idea (e.g., Pip the Fox shares berries with a hedgehog)" />
+          <div class="row">
+            <input id="dateInput" type="date" style="max-width: 200px; margin-bottom: 0;" />
+            <button onclick="addEpisode()">Add to Planner</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>2. Content Planner & Episodes</h2>
+          <div id="episodesList" class="muted">Loading episodes...</div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <div class="row" style="justify-content: space-between; margin-bottom: 10px;">
+            <h2 style="margin: 0;">Trending Kids Ideas</h2>
+            <button class="secondary" onclick="refreshTrends()">Find New Trends</button>
+          </div>
+          <div id="trendsList" class="muted">Click "Find New Trends" to fetch fresh story ideas.</div>
+        </div>
+
+        <div class="card">
+          <h2>Show & Daily Auto Settings</h2>
+          <label>Character & Art Style Bible (keeps visuals consistent)</label>
+          <div class="row" style="margin-bottom: 8px;">
+            <button type="button" class="secondary" onclick="applyCast('animals')">Cast: Pip & Milo (Animals)</button>
+            <button type="button" class="secondary" onclick="applyCast('kids')">Cast: Aarav & Diya (Human Kids)</button>
+          </div>
+          <textarea id="charBible" rows="4"></textarea>
+
+          <label>Primary Narrator Voice (auto-casts Kid & Friend voices in same language)</label>
+          <select id="voiceName">
+            <option value="en-US-AvaMultilingualNeural">Natural Cartoon Cast (Ava + Ana + Andrew — Most Human)</option>
+            <option value="en-IN-NeerjaNeural">Indian English - Multi-Voice Cast (Neerja + Ana + Prabhat)</option>
+            <option value="en-IN-PrabhatNeural">Indian English - Male Lead Cast (Prabhat + Ana + Neerja)</option>
+            <option value="en-US-AnaNeural">US English - Childlike Lead Cast</option>
+            <option value="hi-IN-SwaraNeural">Hindi - Multi-Voice Cast (Swara + Kid + Madhur)</option>
+            <option value="ml-IN-SobhanaNeural">Malayalam - Multi-Voice Cast (Sobhana + Kid + Midhun)</option>
+          </select>
+
+          <div class="row">
+            <div style="flex: 1;">
+              <label>Scenes per Episode (3 = fast test, 10 = ~5 min)</label>
+              <input id="numScenes" type="number" min="2" max="20" />
+            </div>
+            <div style="flex: 1;">
+              <label>Daily Auto Hour (0–23)</label>
+              <input id="runHour" type="number" min="0" max="23" />
+            </div>
+          </div>
+
+          <label style="display: flex; align-items: center; gap: 8px; margin: 8px 0 14px;">
+            <input id="autoEnabled" type="checkbox" style="width: auto; margin: 0;" />
+            Automatically generate 1 episode every day at the hour above
+          </label>
+          <button onclick="saveSettings()">Save Settings</button>
+          <span id="saveMsg" class="muted" style="margin-left: 10px;"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    document.getElementById("dateInput").valueAsDate = new Date();
+    let lastEpisodesJson = "";
+    window._trends = [];
+    window._episodes = [];
+
+    function openVideo(idx, type) {
+      const ep = window._episodes[idx];
+      if (!ep) return;
+      const src = type === "short" ? ep.short_path : ep.video_path;
+      const label = type === "short" ? "9:16 Short" : "16:9 Episode";
+      const card = document.getElementById("playerCard");
+      const video = document.getElementById("mainVideo");
+      const dl = document.getElementById("downloadLink");
+
+      document.getElementById("playerTitle").textContent = `${ep.title || ep.topic} (${label})`;
+      dl.href = src;
+      video.src = `${src}?t=${Date.now()}`;
+      card.style.display = "block";
+      video.play().catch(() => {});
+      card.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    
+    async function openKit(idx) {
+      const ep = window._episodes[idx];
+      if (!ep) return;
+      const kitUrl = ep.video_path.replace(/[^/]+$/, "youtube_kit.json");
+      let data = {
+        youtube_title: `${ep.title || ep.topic} | Kids Cartoon Story`,
+        youtube_description: `Watch ${ep.title || ep.topic}!\n\nMoral: ${ep.moral || "Kindness and friendship."}\n\n#KidsCartoon #MoralStories #KidsAnimation`,
+        youtube_tags: "kids cartoon, animated kids story, moral stories for kids, bedtime stories, 2d cartoon",
+        shorts_caption: `${ep.title || ep.topic}! #KidsCartoon #Shorts`
+      };
+      try {
+        const res = await fetch(`${kitUrl}?t=${Date.now()}`);
+        if (res.ok) data = await res.json();
+      } catch (_) {}
+
+      document.getElementById("kitHeading").textContent = `YouTube Upload Kit — ${ep.title || ep.topic}`;
+      document.getElementById("kitTitle").value = data.youtube_title || "";
+      document.getElementById("kitDesc").value = data.youtube_description || "";
+      document.getElementById("kitTags").value = data.youtube_tags || "";
+      document.getElementById("kitShorts").value = data.shorts_caption || "";
+      const card = document.getElementById("kitCard");
+      card.style.display = "block";
+      card.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function closeKit() {
+      document.getElementById("kitCard").style.display = "none";
+    }
+
+    async function copyField(id, btn) {
+      const el = document.getElementById(id);
+      try {
+        await navigator.clipboard.writeText(el.value);
+      } catch (_) {
+        el.select();
+        document.execCommand("copy");
+      }
+      const orig = btn.textContent;
+      btn.textContent = "Copied!";
+      setTimeout(() => (btn.textContent = orig), 1600);
+    }
+
+    function closeVideo() {
+      const card = document.getElementById("playerCard");
+      const video = document.getElementById("mainVideo");
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+      card.style.display = "none";
+    }
+
+    async function loadEpisodes(force = false) {
+      const res = await fetch("/api/episodes");
+      const list = await res.json();
+      const jsonStr = JSON.stringify(list);
+      if (!force && jsonStr === lastEpisodesJson) return;
+      lastEpisodesJson = jsonStr;
+      window._episodes = list;
+
+      const box = document.getElementById("episodesList");
+      if (!list.length) {
+        box.innerHTML = '<div class="muted">No episodes yet. Add a topic above or click "+ Add to Planner" on any trending idea!</div>';
+        return;
+      }
+      box.innerHTML = list.map((ep, i) => {
+        const thumbUrl = ep.thumbnail_path || (ep.video_path ? ep.video_path.replace(/[^/]+$/, "thumbnail.jpg") : "");
+        return `
+        <div class="item">
+          <div class="row" style="justify-content: space-between;">
+            <strong>${ep.title || ep.topic}</strong>
+            <span class="badge ${ep.status}">${ep.status}</span>
+          </div>
+          <div class="muted" style="margin: 6px 0;">Scheduled: ${ep.scheduled_date} • ${ep.progress_text}</div>
+          ${ep.moral ? `<div class="muted">Moral: ${ep.moral}</div>` : ""}
+          ${ep.error_msg ? `<div class="err">Error: ${ep.error_msg}</div>` : ""}
+          ${thumbUrl ? `<img class="thumb-preview" src="${thumbUrl}?t=${Date.now()}" alt="16:9 YouTube Thumbnail" onerror="this.style.display='none'" />` : ""}
+          <div class="row" style="margin-top: 10px;">
+            ${ep.status !== "generating" ? `<button class="success" onclick="generateEp(${ep.id})">${ep.status === "ready" ? "Re-Generate" : "Generate Video Now"}</button>` : ""}
+            ${ep.video_path ? `<button class="secondary" onclick="openVideo(${i}, 'full')">Watch 16:9 Episode</button>` : ""}
+            ${ep.short_path ? `<button class="secondary" onclick="openVideo(${i}, 'short')">Watch 9:16 Short</button>` : ""}
+            ${thumbUrl ? `<a class="btn secondary" href="${thumbUrl}" download="episode_${ep.id}_thumbnail.jpg">Download Thumbnail</a>` : ""}
+            ${ep.video_path ? `<button class="secondary" onclick="openKit(${i})">YouTube Upload Kit</button>` : ""}
+            <button class="danger" onclick="removeEp(${ep.id})">Delete</button>
+          </div>
+        </div>
+      `;
+      }).join("");
+    }
+
+    async function addEpisode(customTopic) {
+      const topic = customTopic || document.getElementById("topicInput").value.trim();
+      const scheduled_date = document.getElementById("dateInput").value;
+      if (!topic) return alert("Please enter a story topic first.");
+      await fetch("/api/episodes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ topic, scheduled_date })
+      });
+      if (!customTopic) document.getElementById("topicInput").value = "";
+      loadEpisodes(true);
+    }
+
+    async function generateEp(id) {
+      await fetch(`/api/episodes/${id}/generate`, { method: "POST" });
+      loadEpisodes(true);
+    }
+
+    async function removeEp(id) {
+      await fetch(`/api/episodes/${id}`, { method: "DELETE" });
+      loadEpisodes(true);
+    }
+
+    async function loadTrends() {
+      const res = await fetch("/api/trends");
+      const list = await res.json();
+      window._trends = list;
+      const box = document.getElementById("trendsList");
+      if (!list.length) return;
+      box.innerHTML = list.map((t, i) => `
+        <div class="item">
+          <div style="margin-bottom: 6px;">${t.title}</div>
+          <div class="row" style="justify-content: space-between;">
+            <span class="muted">${t.source}</span>
+            <button class="secondary" onclick="addEpisode(window._trends[${i}].title)">+ Add to Planner</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    async function refreshTrends() {
+      document.getElementById("trendsList").innerHTML = "Fetching trending kids ideas...";
+      await fetch("/api/trends/refresh", { method: "POST" });
+      loadTrends();
+    }
+
+    async function loadSettings() {
+      const res = await fetch("/api/settings");
+      const s = await res.json();
+      document.getElementById("charBible").value = s.character_bible;
+      document.getElementById("voiceName").value = s.voice_name;
+      document.getElementById("numScenes").value = s.num_scenes;
+      document.getElementById("runHour").value = s.daily_run_hour;
+      document.getElementById("autoEnabled").checked = Boolean(s.auto_enabled);
+    }
+
+    async function saveSettings() {
+      await fetch("/api/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          character_bible: document.getElementById("charBible").value,
+          voice_name: document.getElementById("voiceName").value,
+          num_scenes: Number(document.getElementById("numScenes").value),
+          daily_run_hour: Number(document.getElementById("runHour").value),
+          auto_enabled: document.getElementById("autoEnabled").checked
+        })
+      });
+      document.getElementById("saveMsg").textContent = "Saved!";
+      setTimeout(() => document.getElementById("saveMsg").textContent = "", 2500);
+    }
+
+    
+    function applyCast(type) {
+      const box = document.getElementById("charBible");
+      if (type === "kids") {
+        box.value = "Aarav and Diya, two cheerful human Indian cartoon kids exploring everyday adventures together. Vibrant 2D Studio Ghibli and Pixar-style storybook scenery, warm sunlight, clean details, no text, no watermark.";
+      } else {
+        box.value = "Pip, a cheerful little orange fox cub wearing a bright blue scarf, and his best friend Milo, a clever green turtle wearing red goggles. Vibrant 2D Studio Ghibli and Pixar-style storybook scenery, warm sunlight, clean details, no text, no watermark.";
+      }
+      saveSettings();
+    }
+
+    function loadAll(force = false) { loadEpisodes(force); loadTrends(); loadSettings(); }
+    loadAll(true);
+    setInterval(() => loadEpisodes(false), 4000);
+  </script>
+</body>
+</html>
