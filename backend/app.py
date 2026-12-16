@@ -1,11 +1,14 @@
+import base64
+import os
+import secrets
 import threading
 from contextlib import asynccontextmanager
 from datetime import date
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -43,6 +46,37 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="Kids AI Episode Studio", lifespan=lifespan)
+
+
+@app.middleware("http")
+async def studio_auth_middleware(request: Request, call_next):
+    studio_pass = os.getenv("STUDIO_PASSWORD", "").strip()
+    if not studio_pass or request.url.path == "/api/health":
+        return await call_next(request)
+
+    studio_user = os.getenv("STUDIO_USERNAME", "admin").strip() or "admin"
+    auth_header = request.headers.get("Authorization", "")
+    if auth_header.startswith("Basic "):
+        try:
+            decoded = base64.b64decode(auth_header[6:]).decode("utf-8")
+            user, _, pwd = decoded.partition(":")
+            if secrets.compare_digest(user, studio_user) and secrets.compare_digest(pwd, studio_pass):
+                return await call_next(request)
+        except Exception:
+            pass
+
+    return Response(
+        content="Authentication required",
+        status_code=401,
+        headers={"WWW-Authenticate": 'Basic realm="Kids AI Studio"'},
+    )
+
+
+@app.get("/api/health")
+def api_health():
+    return {"status": "ok"}
+
+
 app.mount("/output", StaticFiles(directory="output"), name="output")
 
 
