@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: kids-ai-studio
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health
+    disk:
+      name: kids-studio-data
+      mountPath: /app/output
+      sizeGB: 10
+    envVars:
+      - key: DB_PATH
+        value: /app/output/kids_studio.db
+      - key: STUDIO_USERNAME
+        value: admin
+      - key: STUDIO_PASSWORD
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false

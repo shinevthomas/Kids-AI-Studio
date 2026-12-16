@@ -1,8 +1,9 @@
+import os
 import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-DB_PATH = Path("kids_studio.db")
+DB_PATH = Path(os.getenv("DB_PATH", "kids_studio.db"))
 
 DEFAULT_CHARACTER_BIBLE = (
     "Pip, a cheerful little orange fox cub wearing a bright blue scarf and a tiny green backpack. "

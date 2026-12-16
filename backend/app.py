@@ -1,4 +1,6 @@
 import base64
+import hashlib
+import hmac
 import os
 import secrets
 import threading
@@ -6,9 +8,11 @@ from contextlib import asynccontextmanager
 from datetime import date
 from pathlib import Path
 
+from urllib.parse import parse_qs
+
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -48,13 +52,56 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title="Kids AI Episode Studio", lifespan=lifespan)
 
 
+def _session_token(user: str, pwd: str) -> str:
+    return hmac.new(pwd.encode("utf-8"), f"kids-studio:{user}".encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def _login_html(error: str = "") -> str:
+    err_html = f'<div class="err">{error}</div>' if error else ""
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Kids AI Studio — Login</title>
+  <style>
+    body{{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b1020;color:#e8eefc;font-family:system-ui,-apple-system,sans-serif}}
+    .card{{width:100%;max-width:360px;background:#131b31;border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:28px;box-shadow:0 20px 50px rgba(0,0,0,.45)}}
+    h1{{margin:0 0 6px;font-size:20px}}
+    p{{margin:0 0 18px;font-size:13px;color:#93a3c8}}
+    label{{display:block;font-size:12px;color:#93a3c8;margin:12px 0 6px}}
+    input{{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:#0b1020;color:#fff;font-size:14px}}
+    button{{width:100%;margin-top:18px;padding:11px;border:0;border-radius:10px;background:#f5c451;color:#111;font-weight:700;font-size:14px;cursor:pointer}}
+    .err{{background:rgba(239,68,68,.15);border:1px solid rgba(239,68,68,.4);color:#fca5a5;padding:8px 10px;border-radius:8px;font-size:12.5px;margin-bottom:10px}}
+  </style>
+</head>
+<body>
+  <form class="card" method="post" action="/login">
+    <h1>Kids AI Studio</h1>
+    <p>Sign in to access your animation workspace</p>
+    {err_html}
+    <label>Username</label>
+    <input name="username" autocomplete="username" required autofocus />
+    <label>Password</label>
+    <input name="password" type="password" autocomplete="current-password" required />
+    <button type="submit">Sign In</button>
+  </form>
+</body>
+</html>"""
+
+
 @app.middleware("http")
 async def studio_auth_middleware(request: Request, call_next):
     studio_pass = os.getenv("STUDIO_PASSWORD", "").strip()
-    if not studio_pass or request.url.path == "/api/health":
+    if not studio_pass or request.url.path in ("/api/health", "/login"):
         return await call_next(request)
 
     studio_user = os.getenv("STUDIO_USERNAME", "admin").strip() or "admin"
+    expected_cookie = _session_token(studio_user, studio_pass)
+    cookie_val = request.cookies.get("studio_session", "")
+    if cookie_val and secrets.compare_digest(cookie_val, expected_cookie):
+        return await call_next(request)
+
     auth_header = request.headers.get("Authorization", "")
     if auth_header.startswith("Basic "):
         try:
@@ -65,11 +112,40 @@ async def studio_auth_middleware(request: Request, call_next):
         except Exception:
             pass
 
-    return Response(
-        content="Authentication required",
-        status_code=401,
-        headers={"WWW-Authenticate": 'Basic realm="Kids AI Studio"'},
-    )
+    if request.url.path.startswith("/api/"):
+        return Response(
+            content="Authentication required",
+            status_code=401,
+            headers={"WWW-Authenticate": 'Basic realm="Kids AI Studio"'},
+        )
+    return HTMLResponse(_login_html(), status_code=401)
+
+
+@app.get("/login")
+def login_page():
+    return HTMLResponse(_login_html())
+
+
+@app.post("/login")
+async def login_submit(request: Request):
+    raw = (await request.body()).decode("utf-8")
+    form = parse_qs(raw)
+    username = (form.get("username") or [""])[0]
+    password = (form.get("password") or [""])[0]
+    studio_pass = os.getenv("STUDIO_PASSWORD", "").strip()
+    studio_user = os.getenv("STUDIO_USERNAME", "admin").strip() or "admin"
+    if not studio_pass or (secrets.compare_digest(username.strip(), studio_user) and secrets.compare_digest(password, studio_pass)):
+        resp = RedirectResponse(url="/", status_code=303)
+        if studio_pass:
+            resp.set_cookie(
+                "studio_session",
+                _session_token(studio_user, studio_pass),
+                httponly=True,
+                samesite="lax",
+                max_age=60 * 60 * 24 * 7,
+            )
+        return resp
+    return HTMLResponse(_login_html("Invalid username or password."), status_code=401)
 
 
 @app.get("/api/health")
