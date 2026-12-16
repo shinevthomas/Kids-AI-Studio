@@ -6,5 +6,6 @@ edge-tts
 pydantic
 python-dotenv
 apscheduler
+pillow
 google-api-python-client
 google-auth-oauthlib
