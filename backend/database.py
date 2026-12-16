@@ -27,7 +27,8 @@ def init_db() -> None:
                 voice_name TEXT NOT NULL,
                 num_scenes INTEGER NOT NULL,
                 daily_run_hour INTEGER NOT NULL,
-                auto_enabled INTEGER NOT NULL
+                auto_enabled INTEGER NOT NULL,
+                render_mode TEXT NOT NULL DEFAULT '2d'
             );
 
             CREATE TABLE IF NOT EXISTS trends (
@@ -48,14 +49,25 @@ def init_db() -> None:
                 video_path TEXT DEFAULT '',
                 short_path TEXT DEFAULT '',
                 error_msg TEXT DEFAULT '',
+                youtube_video_id TEXT DEFAULT '',
+                youtube_short_id TEXT DEFAULT '',
                 created_at TEXT NOT NULL
             );
             """
         )
+        for alter_sql in (
+            "ALTER TABLE settings ADD COLUMN render_mode TEXT NOT NULL DEFAULT '2d'",
+            "ALTER TABLE episodes ADD COLUMN youtube_video_id TEXT DEFAULT ''",
+            "ALTER TABLE episodes ADD COLUMN youtube_short_id TEXT DEFAULT ''",
+        ):
+            try:
+                conn.execute(alter_sql)
+            except sqlite3.OperationalError:
+                pass
         conn.execute(
             """
-            INSERT OR IGNORE INTO settings (id, character_bible, voice_name, num_scenes, daily_run_hour, auto_enabled)
-            VALUES (1, ?, 'en-IN-NeerjaNeural', 3, 2, 0)
+            INSERT OR IGNORE INTO settings (id, character_bible, voice_name, num_scenes, daily_run_hour, auto_enabled, render_mode)
+            VALUES (1, ?, 'en-IN-NeerjaNeural', 3, 2, 0, '2d')
             """,
             (DEFAULT_CHARACTER_BIBLE,),
         )
@@ -64,15 +76,18 @@ def init_db() -> None:
 def get_settings() -> dict:
     with get_conn() as conn:
         row = conn.execute("SELECT * FROM settings WHERE id = 1").fetchone()
-        return dict(row)
+        data = dict(row)
+        data.setdefault("render_mode", "2d")
+        return data
 
 
 def update_settings(data: dict) -> dict:
+    render_mode = "3d" if str(data.get("render_mode", "2d")).lower() == "3d" else "2d"
     with get_conn() as conn:
         conn.execute(
             """
             UPDATE settings
-            SET character_bible = ?, voice_name = ?, num_scenes = ?, daily_run_hour = ?, auto_enabled = ?
+            SET character_bible = ?, voice_name = ?, num_scenes = ?, daily_run_hour = ?, auto_enabled = ?, render_mode = ?
             WHERE id = 1
             """,
             (
@@ -81,6 +96,7 @@ def update_settings(data: dict) -> dict:
                 int(data["num_scenes"]),
                 int(data["daily_run_hour"]),
                 1 if data["auto_enabled"] else 0,
+                render_mode,
             ),
         )
     return get_settings()

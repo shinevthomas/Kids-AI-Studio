@@ -6,3 +6,5 @@ __pycache__/
 *.pyc
 blender_studio/
 .bgm.mp3
+client_secrets.json
+youtube_token.json

@@ -6,7 +6,10 @@
     episodes: [],
     trends: [],
     epHash: "",
-    playerIdx: -1
+    playerIdx: -1,
+    kitIdx: -1,
+    scriptEpId: null,
+    scriptData: null
   };
 
   const META = {
@@ -78,10 +81,15 @@
     if (ep.status !== "generating") {
       html += '<button type="button" class="btn sm success" data-action="generate-ep" data-id="' + ep.id + '">';
       html += (ep.status === "ready" ? "Re-Generate" : "Generate") + '</button>';
+      if (ep.status === "planned") {
+        html += '<button type="button" class="btn sm ghost" data-action="gen-script" data-id="' + ep.id + '">Draft Script</button>';
+      }
+      html += '<button type="button" class="btn sm ghost" data-action="open-script" data-id="' + ep.id + '">Script / Dub</button>';
     }
     if (ep.video_path) html += '<button type="button" class="btn sm" data-action="watch-ep" data-idx="' + idx + '" data-mode="full">16:9 Video</button>';
     if (ep.short_path) html += '<button type="button" class="btn sm ghost" data-action="watch-ep" data-idx="' + idx + '" data-mode="short">9:16 Short</button>';
     if (ep.video_path) html += '<button type="button" class="btn sm ghost" data-action="open-kit" data-idx="' + idx + '">Upload Kit</button>';
+    if (ep.youtube_video_id) html += '<a class="btn sm ghost" href="https://youtu.be/' + esc(ep.youtube_video_id) + '" target="_blank">YT Live</a>';
     if (thumb) html += '<a class="btn sm ghost" href="' + esc(thumb) + '" download="episode_' + ep.id + '_thumbnail.jpg">Thumb</a>';
        if (ep.video_path) html += '<a class="btn sm ghost" href="' + esc(ep.video_path.replace(/[^/]+$/, "short_thumbnail.jpg")) + '" download="episode_' + ep.id + '_short_cover.jpg">9:16 Cover</a>';
     html += '<button type="button" class="btn sm danger" data-action="delete-ep" data-id="' + ep.id + '">Delete</button>';
@@ -193,6 +201,7 @@
       const s = await r.json();
       if ($("charBible")) $("charBible").value = s.character_bible || "";
       if ($("voiceName")) $("voiceName").value = s.voice_name || "en-US-AvaMultilingualNeural";
+      if ($("renderMode")) $("renderMode").value = s.render_mode || "2d";
       if ($("numScenes")) $("numScenes").value = s.num_scenes != null ? s.num_scenes : 10;
       if ($("runHour")) $("runHour").value = s.daily_run_hour != null ? s.daily_run_hour : 19;
       if ($("autoEnabled")) $("autoEnabled").checked = Boolean(s.auto_enabled);
@@ -211,7 +220,8 @@
       voice_name: $("voiceName").value,
       num_scenes: Number($("numScenes").value),
       daily_run_hour: Number($("runHour").value),
-      auto_enabled: $("autoEnabled").checked
+      auto_enabled: $("autoEnabled").checked,
+      render_mode: $("renderMode") ? $("renderMode").value : "2d"
     };
     const r = await fetch("/api/settings", {
       method: "POST",
@@ -315,6 +325,7 @@
   async function openKit(idx) {
     const ep = S.episodes[idx];
     if (!ep || !ep.video_path) return;
+    S.kitIdx = idx;
     const url = ep.video_path.replace(/[^/]+$/, "youtube_kit.json");
     let d = {
       youtube_title: (ep.title || ep.topic) + " | Kids Studio",
@@ -328,7 +339,113 @@
     $("kitDesc").value = d.youtube_description || "";
     $("kitTags").value = d.youtube_tags || "";
     $("kitShorts").value = d.shorts_caption || "";
+    if ($("ytStatusText")) {
+      try {
+        const sr = await fetch("/api/youtube/status");
+        const st = sr.ok ? await sr.json() : {};
+        if (ep.youtube_video_id) {
+          $("ytStatusText").textContent = "Uploaded! Video ID: " + ep.youtube_video_id;
+        } else if (st.ready) {
+          $("ytStatusText").textContent = st.authenticated ? "YouTube API ready (authenticated)." : "client_secrets.json found — first upload opens Google sign-in.";
+        } else {
+          $("ytStatusText").textContent = "Place client_secrets.json in project root to enable direct YouTube uploads.";
+        }
+      } catch (_) {}
+    }
     $("kitDrawer").classList.add("open");
+  }
+
+  async function uploadYouTube() {
+    const ep = S.episodes[S.kitIdx];
+    if (!ep) return;
+    const privacy = $("ytPrivacy") ? $("ytPrivacy").value : "private";
+    toast("Uploading to YouTube (" + privacy + ")...");
+    if ($("ytStatusText")) $("ytStatusText").textContent = "Uploading episode & Short...";
+    const r = await fetch("/api/episodes/" + ep.id + "/youtube-upload", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ privacy: privacy, include_short: true })
+    });
+    const res = await r.json().catch(() => ({}));
+    if (r.ok) {
+      toast("Uploaded to YouTube!");
+      if ($("ytStatusText")) $("ytStatusText").textContent = "Uploaded! Video ID: " + res.video_id;
+      loadEpisodes(true);
+    } else {
+      const msg = res.detail || "YouTube upload failed.";
+      if ($("ytStatusText")) $("ytStatusText").textContent = msg;
+      toast(msg);
+    }
+  }
+
+  async function openScript(epId) {
+    const r = await fetch("/api/episodes/" + epId + "/script");
+    if (!r.ok) return toast("No script yet — click Draft Script or Generate first!");
+    const sc = await r.json();
+    S.scriptEpId = epId;
+    S.scriptData = sc;
+    $("scriptModalTitle").textContent = "Script Editor — Ep #" + epId;
+    let html = '<label style="margin-top:0;">Episode Title</label><input id="scTitle" value="' + esc(sc.title || "") + '" />';
+    html += '<label>Moral</label><input id="scMoral" value="' + esc(sc.moral || "") + '" />';
+    (sc.scenes || []).forEach((scene, sIdx) => {
+      html += '<div class="card" style="margin-top:12px; padding:12px;">';
+      html += '<div class="card-head" style="margin-bottom:8px;"><strong>Scene ' + (sIdx + 1) + ' (' + esc(scene.set_location || "outdoor") + ' • ' + esc(scene.scene_action || "walking") + ')</strong>';
+      html += '<button type="button" class="btn sm ghost" data-action="regen-scene" data-scene="' + (sIdx + 1) + '">↻ Re-render Scene ' + (sIdx + 1) + '</button></div>';
+      (scene.dialogue || []).forEach((line, lIdx) => {
+        html += '<div style="display:grid; grid-template-columns:110px 1fr; gap:8px; margin-bottom:6px; align-items:center;">';
+        html += '<span class="mono" style="font-size:12px; color:var(--cyan);">' + esc(line.character_name || line.speaker) + ' (' + esc(line.emotion || "cheerful") + ')</span>';
+        html += '<input class="sc-line-input" data-s="' + sIdx + '" data-l="' + lIdx + '" value="' + esc(line.text || "") + '" />';
+        html += '</div>';
+      });
+      html += '</div>';
+    });
+    $("scriptEditorBody").innerHTML = html;
+    $("scriptModal").classList.add("open");
+  }
+
+  async function saveScript() {
+    if (!S.scriptData || !S.scriptEpId) return;
+    S.scriptData.title = $("scTitle").value;
+    S.scriptData.moral = $("scMoral").value;
+    document.querySelectorAll(".sc-line-input").forEach((inp) => {
+      const s = Number(inp.dataset.s), l = Number(inp.dataset.l);
+      if (S.scriptData.scenes[s] && S.scriptData.scenes[s].dialogue[l]) {
+        S.scriptData.scenes[s].dialogue[l].text = inp.value;
+      }
+    });
+    const r = await fetch("/api/episodes/" + S.scriptEpId + "/script", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(S.scriptData)
+    });
+    if (r.ok) { toast("Script saved! Click Generate or Re-render Scene."); loadEpisodes(true); }
+    else toast("Failed to save script.");
+  }
+
+  async function regenScene(sceneNum) {
+    if (!S.scriptEpId) return;
+    await saveScript();
+    const r = await fetch("/api/episodes/" + S.scriptEpId + "/scenes/" + sceneNum + "/regenerate", { method: "POST" });
+    if (r.ok) {
+      $("scriptModal").classList.remove("open");
+      toast("Re-rendering Scene " + sceneNum + "...");
+      loadEpisodes(true);
+    }
+  }
+
+  async function dubEpisode() {
+    if (!S.scriptEpId) return;
+    const voice_name = $("dubVoiceSelect") ? $("dubVoiceSelect").value : "hi-IN-SwaraNeural";
+    const r = await fetch("/api/episodes/" + S.scriptEpId + "/dub", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ voice_name })
+    });
+    if (r.ok) {
+      $("scriptModal").classList.remove("open");
+      toast("Dubbing started!");
+      loadEpisodes(true);
+    }
   }
 
   async function copyTxt(txt, btn) {
@@ -379,6 +496,13 @@
       else if (a === "add-episode") addEpisode();
       else if (a === "use-starter") { if ($("topicInput")) { $("topicInput").value = act.dataset.prompt || ""; $("topicInput").focus(); } toast("Starter prompt loaded!"); }
       else if (a === "generate-ep") { await fetch("/api/episodes/" + act.dataset.id + "/generate", { method: "POST" }); toast("Render started!"); loadEpisodes(true); }
+      else if (a === "gen-script") { await fetch("/api/episodes/" + act.dataset.id + "/script", { method: "POST" }); toast("Drafting script..."); loadEpisodes(true); }
+      else if (a === "open-script") openScript(Number(act.dataset.id));
+      else if (a === "close-script") $("scriptModal").classList.remove("open");
+      else if (a === "save-script") saveScript();
+      else if (a === "regen-scene") regenScene(Number(act.dataset.scene));
+      else if (a === "dub-episode") dubEpisode();
+      else if (a === "upload-youtube") uploadYouTube();
       else if (a === "delete-ep") { await fetch("/api/episodes/" + act.dataset.id, { method: "DELETE" }); toast("Episode deleted."); loadEpisodes(true); }
       else if (a === "watch-ep") openPlayer(Number(act.dataset.idx), act.dataset.mode || "full");
       else if (a === "switch-player-mode") openPlayer(S.playerIdx, act.dataset.mode);
@@ -420,8 +544,9 @@
     on("runHour", "input", updateEstimators);
     on("playerModal", "click", (e) => { if (e.target === $("playerModal")) closePlayer(); });
     on("kitDrawer", "click", (e) => { if (e.target === $("kitDrawer")) $("kitDrawer").classList.remove("open"); });
+    on("scriptModal", "click", (e) => { if (e.target === $("scriptModal")) $("scriptModal").classList.remove("open"); });
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") { closePlayer(); if ($("kitDrawer")) $("kitDrawer").classList.remove("open"); }
+      if (e.key === "Escape") { closePlayer(); if ($("kitDrawer")) $("kitDrawer").classList.remove("open"); if ($("scriptModal")) $("scriptModal").classList.remove("open"); }
     });
 
     loadAll(true);

@@ -18,6 +18,7 @@ from google.genai import types
 from PIL import Image, ImageDraw, ImageEnhance, ImageFont, ImageOps
 from pydantic import BaseModel, Field
 
+from backend.ambience_sfx import generate_action_sfx
 from backend.cartoon_stage import detect_cast_style, extract_lipsync_cues, render_cartoon_scene
 from backend.show_polish import mix_scene_chime, render_intro_card, render_outro_card
 from backend.database import get_episode, get_settings, update_episode
@@ -738,35 +739,37 @@ def _stitch_and_mix(clip_paths: list[Path], ep_dir: Path, has_intro: bool = True
 
     bgm_file = Path("assets/bgm.mp3")
     if bgm_file.exists():
-        subprocess.run(
-            [
-                "ffmpeg",
-                "-y",
-                "-loglevel",
-                "error",
-                "-i",
-                str(raw_video),
-                "-stream_loop",
-                "-1",
-                "-i",
-                str(bgm_file),
-                "-filter_complex",
-                "[1:a]volume=0.10[bg];[0:a][bg]amix=inputs=2:duration=first:dropout_transition=2[aout]",
-                "-map",
-                "0:v",
-                "-map",
-                "[aout]",
-                "-c:v",
-                "copy",
-                "-c:a",
-                "aac",
-                "-b:a",
-                "192k",
-                str(final_video),
-            ],
-            check=True,
-            capture_output=True,
+        duck_filter = (
+            "[1:a]volume=0.14[bg];"
+            "[bg][0:a]sidechaincompress=threshold=0.02:ratio=4:attack=15:release=250[ducked];"
+            "[0:a][ducked]amix=inputs=2:duration=first:dropout_transition=2[aout]"
         )
+        try:
+            subprocess.run(
+                [
+                    "ffmpeg", "-y", "-loglevel", "error",
+                    "-i", str(raw_video), "-stream_loop", "-1", "-i", str(bgm_file),
+                    "-filter_complex", duck_filter,
+                    "-map", "0:v", "-map", "[aout]",
+                    "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+                    str(final_video),
+                ],
+                check=True,
+                capture_output=True,
+            )
+        except subprocess.CalledProcessError:
+            subprocess.run(
+                [
+                    "ffmpeg", "-y", "-loglevel", "error",
+                    "-i", str(raw_video), "-stream_loop", "-1", "-i", str(bgm_file),
+                    "-filter_complex", "[1:a]volume=0.10[bg];[0:a][bg]amix=inputs=2:duration=first:dropout_transition=2[aout]",
+                    "-map", "0:v", "-map", "[aout]",
+                    "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+                    str(final_video),
+                ],
+                check=True,
+                capture_output=True,
+            )
     else:
         raw_video.replace(final_video)
 
@@ -794,6 +797,315 @@ def _stitch_and_mix(clip_paths: list[Path], ep_dir: Path, has_intro: bool = True
     return final_video, short_video
 
 
+def _mix_action_sfx(audio_path: Path, scene_action: str, emotions: list[str], duration: float, out_mp3: Path) -> Path:
+    sfx_wav = out_mp3.with_suffix(".sfx.wav")
+    try:
+        generate_action_sfx(scene_action, emotions, duration, sfx_wav)
+        subprocess.run(
+            [
+                "ffmpeg", "-y", "-loglevel", "error",
+                "-i", str(audio_path), "-i", str(sfx_wav),
+                "-filter_complex", "[0:a][1:a]amix=inputs=2:duration=first:dropout_transition=1[aout]",
+                "-map", "[aout]", "-c:a", "libmp3lame", "-b:a", "192k",
+                str(out_mp3),
+            ],
+            check=True,
+            capture_output=True,
+        )
+        return out_mp3
+    except Exception:
+        return audio_path
+    finally:
+        sfx_wav.unlink(missing_ok=True)
+
+
+def _prepare_3d_scene_inputs(ep_dir: Path, scene_idx: int, turn_timeline: list[dict]) -> None:
+    """Ensure WAV + _rhubarb.json files exist for blender_studio/engine_3d.py."""
+    for j, turn in enumerate(turn_timeline, start=1):
+        mp3_p = ep_dir / f"scene_{scene_idx}_line_{j}.mp3"
+        wav_p = ep_dir / f"scene_{scene_idx}_line_{j}.wav"
+        rhu_p = ep_dir / f"scene_{scene_idx}_line_{j}_rhubarb.json"
+        if mp3_p.exists() and not wav_p.exists():
+            subprocess.run(
+                ["ffmpeg", "-y", "-loglevel", "error", "-i", str(mp3_p), "-ar", "16000", "-ac", "1", str(wav_p)],
+                check=True,
+                capture_output=True,
+            )
+        if not rhu_p.exists():
+            cues = turn.get("cues") or []
+            rhu_p.write_text(json.dumps({"mouthCues": cues}), encoding="utf-8")
+
+
+def _render_3d_scene(
+    ep_dir: Path,
+    scene_idx: int,
+    audio_path: Path,
+    ass_path: Path,
+    turn_timeline: list[dict],
+    out_path: Path,
+    set_location: str,
+    scene_action: str,
+) -> bool:
+    """Render a scene using Blender 3D engine_3d.py; returns True on success, False to allow 2D fallback."""
+    engine_script = Path("blender_studio/engine_3d.py")
+    if not engine_script.exists():
+        return False
+    frames_dir = ep_dir / f"frames_3d_s{scene_idx}"
+    if frames_dir.exists():
+        import shutil
+        shutil.rmtree(frames_dir, ignore_errors=True)
+    frames_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        _prepare_3d_scene_inputs(ep_dir, scene_idx, turn_timeline)
+        cmd = [
+            "blender", "--background", "--python", str(engine_script), "--",
+            "--episode", str(ep_dir.resolve()),
+            "--scene", str(scene_idx),
+            "--format", "16:9",
+            "--out_dir", str(frames_dir.resolve()),
+        ]
+        if set_location:
+            cmd += ["--set", set_location]
+        if scene_action:
+            cmd += ["--action", scene_action]
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=900)
+        if proc.returncode != 0 or not any(frames_dir.glob("frame_*.png")):
+            return False
+
+        ass_escaped = str(ass_path.resolve()).replace("\\", "/").replace(":", "\\:")
+        subprocess.run(
+            [
+                "ffmpeg", "-y", "-loglevel", "error",
+                "-framerate", "24", "-i", str(frames_dir / "frame_%04d.png"),
+                "-i", str(audio_path),
+                "-vf", f"scale=1280:720:flags=lanczos,ass='{ass_escaped}'",
+                "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+                "-c:a", "aac", "-ar", "44100", "-ac", "2", "-b:a", "192k",
+                "-shortest", str(out_path),
+            ],
+            check=True,
+            capture_output=True,
+        )
+        return True
+    except Exception:
+        return False
+    finally:
+        import shutil
+        shutil.rmtree(frames_dir, ignore_errors=True)
+
+
+def _render_scene_dispatch(
+    *,
+    ep_dir: Path,
+    scene_idx: int,
+    scene: Scene,
+    bg_path: Path,
+    render_audio: Path,
+    ass_path: Path,
+    scene_duration: float,
+    turn_timeline: list[dict],
+    cast_style: str,
+    scene_clip_path: Path,
+    raw_scenery: str,
+    render_mode: str,
+) -> None:
+    if render_mode == "3d":
+        ok_3d = _render_3d_scene(
+            ep_dir=ep_dir,
+            scene_idx=scene_idx,
+            audio_path=render_audio,
+            ass_path=ass_path,
+            turn_timeline=turn_timeline,
+            out_path=scene_clip_path,
+            set_location=scene.set_location,
+            scene_action=scene.scene_action,
+        )
+        if ok_3d:
+            return
+    render_cartoon_scene(
+        bg_image_path=bg_path,
+        audio_path=render_audio,
+        ass_path=ass_path,
+        scene_duration=scene_duration,
+        turn_timeline=turn_timeline,
+        cast_style=cast_style,
+        out_path=scene_clip_path,
+        set_location=scene.set_location,
+        scene_action=scene.scene_action,
+        scenery_hint=raw_scenery,
+    )
+
+
+def _load_saved_script(ep_dir: Path) -> EpisodeScript | None:
+    sp = ep_dir / "script.json"
+    if not sp.exists():
+        return None
+    try:
+        return EpisodeScript.model_validate_json(sp.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+
+
+def generate_script_only(episode_id: int) -> None:
+    ep = get_episode(episode_id)
+    if not ep:
+        return
+    settings = get_settings()
+    ep_dir = Path("output") / f"ep_{episode_id}"
+    ep_dir.mkdir(parents=True, exist_ok=True)
+    cast_style = detect_cast_style(settings["character_bible"])
+    try:
+        update_episode(episode_id, status="generating", error_msg="", progress_text="Writing editable script...")
+        script = _generate_script(
+            topic=ep["topic"],
+            num_scenes=settings["num_scenes"],
+            character_bible=settings["character_bible"],
+            voice_name=settings["voice_name"],
+            cast_style=cast_style,
+            ep_dir=ep_dir,
+        )
+        _write_youtube_kit(script, ep["topic"], ep_dir)
+        update_episode(
+            episode_id,
+            status="planned",
+            title=script.title,
+            moral=script.moral,
+            progress_text="Script ready to edit & render",
+        )
+    except Exception as exc:
+        update_episode(episode_id, status="failed", progress_text="Script failed", error_msg=str(exc))
+
+
+def regenerate_single_scene(episode_id: int, scene_num: int) -> None:
+    ep = get_episode(episode_id)
+    if not ep:
+        return
+    settings = get_settings()
+    ep_dir = Path("output") / f"ep_{episode_id}"
+    script = _load_saved_script(ep_dir)
+    if not script or not (1 <= scene_num <= len(script.scenes)):
+        update_episode(episode_id, status="failed", error_msg=f"Scene {scene_num} not found in script.json")
+        return
+
+    cast_style = detect_cast_style(settings["character_bible"])
+    render_mode = settings.get("render_mode", "2d")
+    scene = script.scenes[scene_num - 1]
+    try:
+        update_episode(episode_id, status="generating", error_msg="", progress_text=f"Re-rendering Scene {scene_num}/{len(script.scenes)} ({render_mode.upper()})...")
+        for old_f in ep_dir.glob(f"scene_{scene_num}*"):
+            if old_f.suffix in (".mp3", ".wav", ".mp4", ".ass", ".json"):
+                old_f.unlink(missing_ok=True)
+
+        audio_path = ep_dir / f"scene_{scene_num}.mp3"
+        ass_path = ep_dir / f"scene_{scene_num}.ass"
+        bg_path = ep_dir / f"scene_{scene_num}_scenery.jpg"
+        scene_clip_path = ep_dir / f"scene_{scene_num}.mp4"
+
+        scene_duration, turn_timeline = _generate_scene_dialogue_and_lipsync(
+            scene=scene, scene_idx=scene_num, base_voice=settings["voice_name"],
+            ep_dir=ep_dir, audio_path=audio_path, ass_path=ass_path,
+        )
+        emos = [d.emotion for d in scene.dialogue]
+        render_audio = _mix_action_sfx(audio_path, scene.scene_action, emos, scene_duration, ep_dir / f"scene_{scene_num}_sfx.mp3")
+        if scene_num > 1:
+            render_audio = mix_scene_chime(render_audio, ep_dir / f"scene_{scene_num}_chime.mp3")
+
+        raw_scenery = scene.scenery_prompt.strip() or (scene.visual_prompts[0] if scene.visual_prompts else "") or scene.visual_prompt or ep["topic"]
+        if not bg_path.exists():
+            _generate_flux_image(raw_scenery, raw_scenery, bg_path)
+
+        _render_scene_dispatch(
+            ep_dir=ep_dir, scene_idx=scene_num, scene=scene, bg_path=bg_path,
+            render_audio=render_audio, ass_path=ass_path, scene_duration=scene_duration,
+            turn_timeline=turn_timeline, cast_style=cast_style, scene_clip_path=scene_clip_path,
+            raw_scenery=raw_scenery, render_mode=render_mode,
+        )
+
+        intro_clip = ep_dir / "intro_card.mp4"
+        outro_clip = ep_dir / "outro_card.mp4"
+        clip_paths = [ep_dir / f"scene_{i}.mp4" for i in range(1, len(script.scenes) + 1) if (ep_dir / f"scene_{i}.mp4").exists()]
+        seq = ([intro_clip] if intro_clip.exists() else []) + clip_paths + ([outro_clip] if outro_clip.exists() else [])
+        final_video, short_video = _stitch_and_mix(seq, ep_dir, has_intro=intro_clip.exists())
+        update_episode(
+            episode_id, status="ready", progress_text=f"Scene {scene_num} updated!",
+            video_path=f"/{final_video.as_posix()}", short_path=f"/{short_video.as_posix()}",
+        )
+    except Exception as exc:
+        update_episode(episode_id, status="failed", progress_text=f"Scene {scene_num} re-render failed", error_msg=str(exc))
+
+
+def dub_episode(episode_id: int, target_voice: str) -> None:
+    ep = get_episode(episode_id)
+    if not ep:
+        return
+    settings = get_settings()
+    ep_dir = Path("output") / f"ep_{episode_id}"
+    script = _load_saved_script(ep_dir)
+    if not script:
+        update_episode(episode_id, status="failed", error_msg="Generate episode script first before dubbing.")
+        return
+
+    lang_map = {"hi-IN": "Hindi", "ml-IN": "Malayalam", "en-IN": "Indian English", "en-US": "Natural US English"}
+    lang_label = next((v for k, v in lang_map.items() if target_voice.startswith(k)), "English")
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        update_episode(episode_id, status="failed", error_msg="GEMINI_API_KEY missing for dubbing translation.")
+        return
+
+    try:
+        update_episode(episode_id, status="generating", error_msg="", progress_text=f"Translating script to {lang_label}...")
+        prompt = (
+            f"Translate all dialogue 'text', 'narration', 'title', and 'moral' in this kids episode JSON into natural, kid-friendly {lang_label}. "
+            "Keep the exact same JSON structure, scene_number, speaker, character_name, emotion, scene_action, set_location, and scenery_prompt.\n\n"
+            + script.model_dump_json()
+        )
+        dubbed_script = _generate_json_with_retry(api_key, prompt, EpisodeScript)
+        (ep_dir / "script.json").write_text(dubbed_script.model_dump_json(indent=2), encoding="utf-8")
+        update_episode(episode_id, title=dubbed_script.title, moral=dubbed_script.moral)
+
+        cast_style = detect_cast_style(settings["character_bible"])
+        render_mode = settings.get("render_mode", "2d")
+        clip_paths = []
+        for idx, scene in enumerate(dubbed_script.scenes, start=1):
+            update_episode(episode_id, progress_text=f"Dubbing {lang_label} Scene {idx}/{len(dubbed_script.scenes)}...")
+            for old_f in ep_dir.glob(f"scene_{idx}_line_*"):
+                old_f.unlink(missing_ok=True)
+            audio_path = ep_dir / f"scene_{idx}.mp3"
+            audio_path.unlink(missing_ok=True)
+            ass_path = ep_dir / f"scene_{idx}.ass"
+            bg_path = ep_dir / f"scene_{idx}_scenery.jpg"
+            scene_clip_path = ep_dir / f"scene_{idx}.mp4"
+
+            scene_duration, turn_timeline = _generate_scene_dialogue_and_lipsync(
+                scene=scene, scene_idx=idx, base_voice=target_voice,
+                ep_dir=ep_dir, audio_path=audio_path, ass_path=ass_path,
+            )
+            emos = [d.emotion for d in scene.dialogue]
+            render_audio = _mix_action_sfx(audio_path, scene.scene_action, emos, scene_duration, ep_dir / f"scene_{idx}_sfx.mp3")
+            if idx > 1:
+                render_audio = mix_scene_chime(render_audio, ep_dir / f"scene_{idx}_chime.mp3")
+            raw_scenery = scene.scenery_prompt.strip() or ep["topic"]
+            if not bg_path.exists():
+                _generate_flux_image(raw_scenery, raw_scenery, bg_path)
+            _render_scene_dispatch(
+                ep_dir=ep_dir, scene_idx=idx, scene=scene, bg_path=bg_path,
+                render_audio=render_audio, ass_path=ass_path, scene_duration=scene_duration,
+                turn_timeline=turn_timeline, cast_style=cast_style, scene_clip_path=scene_clip_path,
+                raw_scenery=raw_scenery, render_mode=render_mode,
+            )
+            clip_paths.append(scene_clip_path)
+
+        intro_clip = render_intro_card(ep_dir / "thumbnail_raw.jpg" if (ep_dir / "thumbnail_raw.jpg").exists() else ep_dir / "scene_1_scenery.jpg", dubbed_script.title, ep_dir / "intro_card.mp4")
+        outro_clip = render_outro_card(ep_dir / f"scene_{len(dubbed_script.scenes)}_scenery.jpg", dubbed_script.moral, ep_dir / "outro_card.mp4")
+        final_video, short_video = _stitch_and_mix([intro_clip] + clip_paths + [outro_clip], ep_dir, has_intro=True)
+        update_episode(
+            episode_id, status="ready", progress_text=f"Dubbed in {lang_label}!",
+            video_path=f"/{final_video.as_posix()}", short_path=f"/{short_video.as_posix()}",
+        )
+    except Exception as exc:
+        update_episode(episode_id, status="failed", progress_text=f"Dubbing failed ({lang_label})", error_msg=str(exc))
+
+
 def generate_episode_pipeline(episode_id: int) -> None:
     ep = get_episode(episode_id)
     if not ep:
@@ -811,17 +1123,23 @@ def generate_episode_pipeline(episode_id: int) -> None:
                 old_f.unlink(missing_ok=True)
 
     cast_style = detect_cast_style(settings["character_bible"])
+    render_mode = settings.get("render_mode", "2d")
 
     try:
-        update_episode(episode_id, status="generating", error_msg="", progress_text="Step 1/5: Writing cartoon dialogue & YouTube SEO kit...")
-        script = _generate_script(
-            topic=ep["topic"],
-            num_scenes=settings["num_scenes"],
-            character_bible=settings["character_bible"],
-            voice_name=settings["voice_name"],
-            cast_style=cast_style,
-            ep_dir=ep_dir,
-        )
+        saved_script = _load_saved_script(ep_dir)
+        if saved_script and ep.get("progress_text") == "Script ready to edit & render":
+            update_episode(episode_id, status="generating", error_msg="", progress_text="Step 1/5: Using your edited script...")
+            script = saved_script
+        else:
+            update_episode(episode_id, status="generating", error_msg="", progress_text="Step 1/5: Writing cartoon dialogue & YouTube SEO kit...")
+            script = _generate_script(
+                topic=ep["topic"],
+                num_scenes=settings["num_scenes"],
+                character_bible=settings["character_bible"],
+                voice_name=settings["voice_name"],
+                cast_style=cast_style,
+                ep_dir=ep_dir,
+            )
         _write_youtube_kit(script, ep["topic"], ep_dir)
         record_episode_memory(episode_id, script.title, script.episode_summary, script.moral, script.next_episode_hook)
         from backend.packaging_pro import generate_catchy_thumbnails
@@ -854,9 +1172,10 @@ def generate_episode_pipeline(episode_id: int) -> None:
                 ass_path=ass_path,
             )
 
-            render_audio = audio_path
+            emos = [d.emotion for d in scene.dialogue]
+            render_audio = _mix_action_sfx(audio_path, scene.scene_action, emos, scene_duration, ep_dir / f"scene_{idx}_sfx.mp3")
             if idx > 1:
-                render_audio = mix_scene_chime(audio_path, ep_dir / f"scene_{idx}_chime.mp3")
+                render_audio = mix_scene_chime(render_audio, ep_dir / f"scene_{idx}_chime.mp3")
 
             update_episode(episode_id, progress_text=f"Step 4/5: Painting scenic background (Scene {idx}/{total})...")
             raw_scenery = (
@@ -879,18 +1198,20 @@ def generate_episode_pipeline(episode_id: int) -> None:
                 first_bg_path = bg_path
             last_bg_path = bg_path
 
-            update_episode(episode_id, progress_text=f"Step 4/5: Animating lip-sync & camera (Scene {idx}/{total})...")
-            render_cartoon_scene(
-                bg_image_path=bg_path,
-                audio_path=render_audio,
+            update_episode(episode_id, progress_text=f"Step 4/5: Rendering {render_mode.upper()} animation (Scene {idx}/{total})...")
+            _render_scene_dispatch(
+                ep_dir=ep_dir,
+                scene_idx=idx,
+                scene=scene,
+                bg_path=bg_path,
+                render_audio=render_audio,
                 ass_path=ass_path,
                 scene_duration=scene_duration,
                 turn_timeline=turn_timeline,
                 cast_style=cast_style,
-                out_path=scene_clip_path,
-                set_location=scene.set_location,
-                scene_action=scene.scene_action,
-                scenery_hint=raw_scenery,
+                scene_clip_path=scene_clip_path,
+                raw_scenery=raw_scenery,
+                render_mode=render_mode,
             )
             clip_paths.append(scene_clip_path)
 

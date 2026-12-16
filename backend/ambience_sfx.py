@@ -75,3 +75,46 @@ def generate_scene_ambience(env: str, duration: float, out_wav: Path) -> Path:
         wf.setframerate(SR)
         wf.writeframes(pcm.tobytes())
     return out_wav
+
+
+def generate_action_sfx(scene_action: str, emotions: list[str], duration: float, out_wav: Path) -> Path:
+    """Synthesize subtle action/emotion SFX (soft footsteps for walking, sparkle chime for excited/surprised/giggling)."""
+    total = max(SR, int(math.ceil(duration * SR)))
+    buf = [0.0] * total
+
+    # Soft cartoon footsteps when characters are walking
+    if "walk" in (scene_action or "").lower():
+        step_interval = 0.46
+        t = 0.25
+        while t < duration - 0.2:
+            s0 = int(t * SR)
+            for k in range(int(0.055 * SR)):
+                idx = s0 + k
+                if idx >= total:
+                    break
+                decay = math.exp(-k / 140.0)
+                buf[idx] += math.sin(2.0 * math.pi * 135.0 * (k / SR)) * 0.08 * decay
+            t += step_interval
+
+    # Gentle sparkle chime at 0.4s when scene has excited/surprised/giggling energy
+    emo_set = {e.lower() for e in emotions}
+    if emo_set & {"excited", "surprised", "giggling"} and duration > 1.0:
+        for note_idx, freq in enumerate((880.0, 1174.66, 1567.98)):
+            s0 = int((0.35 + note_idx * 0.09) * SR)
+            for k in range(int(0.22 * SR)):
+                idx = s0 + k
+                if idx >= total:
+                    break
+                decay = math.exp(-k / 650.0)
+                buf[idx] += math.sin(2.0 * math.pi * freq * (k / SR)) * 0.055 * decay
+
+    pcm = array.array("h")
+    for v in buf:
+        pcm.append(max(-32767, min(32767, int(max(-1.0, min(1.0, v)) * 32767.0))))
+
+    with wave.open(str(out_wav), "wb") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(SR)
+        wf.writeframes(pcm.tobytes())
+    return out_wav

@@ -23,7 +23,14 @@ from backend.database import (
 )
 from backend.scheduler import start_scheduler, stop_scheduler
 from backend.trends import refresh_trending_ideas
-from backend.video_engine import generate_episode_pipeline
+from backend.video_engine import (
+    EpisodeScript,
+    dub_episode,
+    generate_episode_pipeline,
+    generate_script_only,
+    regenerate_single_scene,
+)
+from backend.youtube_uploader import upload_episode_to_youtube, youtube_status
 
 
 @asynccontextmanager
@@ -50,6 +57,16 @@ class SettingsUpdate(BaseModel):
     num_scenes: int
     daily_run_hour: int
     auto_enabled: bool
+    render_mode: str = "2d"
+
+
+class DubRequest(BaseModel):
+    voice_name: str
+
+
+class YouTubeUploadRequest(BaseModel):
+    privacy: str = "private"
+    include_short: bool = True
 
 
 @app.get("/")
@@ -85,6 +102,74 @@ def api_generate_episode(episode_id: int):
         return {"status": "already_running"}
     threading.Thread(target=generate_episode_pipeline, args=(episode_id,), daemon=True).start()
     return {"status": "started"}
+
+
+@app.post("/api/episodes/{episode_id}/script")
+def api_generate_script_only(episode_id: int):
+    ep = get_episode(episode_id)
+    if not ep:
+        raise HTTPException(status_code=404, detail="Episode not found")
+    if ep["status"] == "generating":
+        return {"status": "already_running"}
+    threading.Thread(target=generate_script_only, args=(episode_id,), daemon=True).start()
+    return {"status": "started"}
+
+
+@app.get("/api/episodes/{episode_id}/script")
+def api_get_script(episode_id: int):
+    script_path = Path("output") / f"ep_{episode_id}" / "script.json"
+    if not script_path.exists():
+        raise HTTPException(status_code=404, detail="Script not generated yet")
+    import json
+    return json.loads(script_path.read_text(encoding="utf-8"))
+
+
+@app.put("/api/episodes/{episode_id}/script")
+def api_save_script(episode_id: int, payload: EpisodeScript):
+    ep = get_episode(episode_id)
+    if not ep:
+        raise HTTPException(status_code=404, detail="Episode not found")
+    ep_dir = Path("output") / f"ep_{episode_id}"
+    ep_dir.mkdir(parents=True, exist_ok=True)
+    (ep_dir / "script.json").write_text(payload.model_dump_json(indent=2), encoding="utf-8")
+    from backend.database import update_episode
+    update_episode(episode_id, title=payload.title, moral=payload.moral, progress_text="Script ready to edit & render")
+    return {"ok": True}
+
+
+@app.post("/api/episodes/{episode_id}/scenes/{scene_num}/regenerate")
+def api_regenerate_scene(episode_id: int, scene_num: int):
+    ep = get_episode(episode_id)
+    if not ep:
+        raise HTTPException(status_code=404, detail="Episode not found")
+    if ep["status"] == "generating":
+        return {"status": "already_running"}
+    threading.Thread(target=regenerate_single_scene, args=(episode_id, scene_num), daemon=True).start()
+    return {"status": "started"}
+
+
+@app.post("/api/episodes/{episode_id}/dub")
+def api_dub_episode(episode_id: int, payload: DubRequest):
+    ep = get_episode(episode_id)
+    if not ep:
+        raise HTTPException(status_code=404, detail="Episode not found")
+    if ep["status"] == "generating":
+        return {"status": "already_running"}
+    threading.Thread(target=dub_episode, args=(episode_id, payload.voice_name), daemon=True).start()
+    return {"status": "started"}
+
+
+@app.get("/api/youtube/status")
+def api_youtube_status():
+    return youtube_status()
+
+
+@app.post("/api/episodes/{episode_id}/youtube-upload")
+def api_youtube_upload(episode_id: int, payload: YouTubeUploadRequest):
+    try:
+        return upload_episode_to_youtube(episode_id, privacy=payload.privacy, include_short=payload.include_short)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
 
 @app.get("/api/trends")
